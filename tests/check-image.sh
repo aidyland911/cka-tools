@@ -6,7 +6,7 @@ image=${1:?usage: $0 IMAGE}
 
 timeout 120 docker run --rm --network none "$image" verify-cka-tools
 
-timeout 120 docker run --rm -i --network none "$image" bash -s <<'EOF'
+timeout 120 docker run --rm -i --network none -e SHOW_LOG "$image" bash -s <<'EOF'
 failed=0
 check() { # check DESCRIPTION COMMAND...
   local name=$1; shift
@@ -26,6 +26,26 @@ fk_works() {
   THEFUCK_REQUIRE_CONFIRMATION=false in_login_shell 'history -s "git brnch"
 fk' 2>&1 | tee /dev/stderr | grep -q "git branch"
 }
+logging_is_readable() {
+  local log long="echo $(printf 'word%.0s-' {1..40})end"
+  tmux new-session -d -s log -x 100 -y 30 && sleep 3
+  tmux run-shell -t log ~/tmux-logging/scripts/toggle_logging.sh; sleep 1
+  tmux send-keys -t log 'echo wrong' BSpace BSpace BSpace BSpace BSpace 'fixed' Enter; sleep 1
+  tmux send-keys -t log 'vim /tmp/in-vim' Enter; sleep 1
+  tmux send-keys -t log 'iINSIDE-VIM' Escape ':q!' Enter; sleep 1
+  tmux send-keys -t log "$long" Enter; sleep 1
+  tmux send-keys -t log C-r; sleep 1
+  tmux send-keys -t log 'echo fixed'; sleep 1
+  tmux send-keys -t log Enter; sleep 1
+  tmux send-keys -t log Enter; sleep 1
+  tmux run-shell -t log ~/tmux-logging/scripts/toggle_logging.sh; sleep 1
+  tmux kill-session -t log
+  log=$(ls ~/tmux-*.log) && cat "$log"
+  [ "$(grep -c 'echo fixed$' "$log")" = 2 ] && [ "$(grep -c '^fixed$' "$log")" = 2 ] \
+    && grep -qF "$long" "$log" && ! grep -q INSIDE-VIM "$log" \
+    && [ "$(cat -s "$log" | wc -l)" = "$(wc -l < "$log")" ] \
+    && ! grep -q "$(printf '[\033\010]')" "$log"
+}
 check "runs as student"               test "$(id -un):$(id -u)" = student:1000
 check "passwordless sudo"             sudo -n true
 check "home and .kube are writable"   touch ~/.x ~/.kube/x ~/.cache/x ~/.config/x ~/.cache/pomo/x /work/x
@@ -43,5 +63,7 @@ check "lolcat runs"                   bash -c 'echo hi | lolcat'
 check "pomo runs"                     pomo --help
 check "banner runs"                   figurine -f 3d.flf cka
 check "tmux logging and copy keys"    tmux_works
+check "tmux log is readable"         logging_is_readable
+${SHOW_LOG:+cat /tmp/out}
 exit $failed
 EOF

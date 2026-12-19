@@ -88,7 +88,7 @@ RUN printf '%s %s\n' \
 FROM scratch AS rootfs
 COPY --from=tools /out/ /usr/local/bin/
 COPY --from=tools /versions /usr/local/share/cka-tools/versions
-COPY --chmod=0755 bin/verify-cka-tools /usr/local/bin/
+COPY --chmod=0755 bin/ /usr/local/bin/
 COPY --chmod=0755 pomo/pomo /usr/local/bin/pomo
 COPY --chmod=0755 entrypoint.sh /entrypoint.sh
 COPY bashrc.d/ /etc/bashrc.d/

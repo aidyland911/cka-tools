@@ -113,6 +113,7 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * Alt+Arrows = move between panes
 * Shift+Arrows = switch windows
 * `<prefix> z` = zoom a pane
+* `<prefix> P` = start or stop logging the pane to `~/tmux-*.log` as readable text
 * `<prefix> [` = copy mode: `v` selects, `y` copies to your terminal's clipboard
 
 ---

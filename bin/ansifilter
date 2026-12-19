@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Turn raw terminal output (stdin) into readable text (stdout).
+
+tmux-logging (prefix + P) pipes the pane through "ansifilter" when a command
+of that name exists. This one replays cursor movement, so edited commands,
+Ctrl-R searches and progress bars are logged as they finally looked, and
+full-screen programs such as vim and k9s are left out.
+"""
+import codecs
+import os
+import re
+import signal
+import subprocess
+import sys
+import unicodedata
+
+KEEP = 200  # rows a running command may still go back and redraw
+
+TOKEN = re.compile(
+    r"\x1b\[([?>=<]?)([0-9;:]*)[ -/]*([@-~])"    # CSI: prefix, numbers, command
+    r"|\x1b[\]PX^_].*?(?:\x07|\x1b\\)"           # OSC and other strings
+    r"|\x1b[ -/]+[0-~]|\x1b[0-OQ-WYZ\\`-~]"      # short escapes
+    r"|[\x00-\x1a\x1c-\x1f\x7f]"                 # control characters
+    r"|[^\x00-\x1f\x7f]+",                       # text
+    re.S,
+)
+
+
+def tmux(*args):
+    try:
+        done = subprocess.run(["tmux", "display-message", "-p", *args],
+                              capture_output=True, text=True, timeout=2)
+        return done.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+class Screen:
+    def __init__(self):
+        self.pane = tmux("#{pane_id}")
+        self.width = 0
+        self.rows, self.wrapped = [[]], [False]
+        self.y = self.x = 0
+        self.autowrap, self.fullscreen = True, False
+        self.at_prompt = True  # logging is switched on from a prompt
+        self.measure()
+
+    def measure(self):
+        width = tmux("-t", self.pane, "#{pane_width}") if self.pane else ""
+        self.width = int(width) if width.isdigit() else self.width
+
+    def down(self, wrapped=False):
+        self.wrapped[self.y] = wrapped
+        self.y += 1
+        if self.y == len(self.rows):
+            self.rows.append([])
+            self.wrapped.append(False)
+
+    def put(self, text):
+        for char in text:
+            if unicodedata.combining(char) or unicodedata.category(char) == "Cf":
+                continue
+            size = 2 if unicodedata.east_asian_width(char) in "WF" else 1
+            if self.width and self.x + size > self.width:
+                if self.autowrap:
+                    self.down(wrapped=True)
+                    self.x = 0
+                else:
+                    self.x = self.width - size
+            row = self.rows[self.y]
+            row.extend(" " * (self.x + size - len(row)))
+            row[self.x] = char
+            if size == 2:
+                row[self.x + 1] = ""
+            self.x += size
+
+    def commit(self, count):
+        """Write out the first `count` rows; they can no longer change."""
+        out = ""
+        for row, wrapped in zip(self.rows[:count], self.wrapped):
+            text = "".join(row)
+            out += text if wrapped else text.rstrip() + "\n"
+        del self.rows[:count], self.wrapped[:count]
+        self.y -= count
+        sys.stdout.write(out)
+        sys.stdout.flush()
+
+    def csi(self, prefix, numbers, command):
+        if prefix == "?":
+            if command not in "hl":  # a question about a mode, not a change
+                return
+            modes = numbers.split(";")
+            if {"1049", "1047", "47"} & set(modes):
+                self.fullscreen = command == "h"
+            elif "7" in modes:
+                self.autowrap = command == "h"
+            elif "2004" in modes and not self.fullscreen:
+                # The shell turns this on at each prompt and off on Enter.
+                # fzf turns it on again inside a prompt; that is no new prompt.
+                if self.at_prompt != (command == "h"):
+                    self.at_prompt = command == "h"
+                    self.commit(self.y)
+                    if self.at_prompt:
+                        self.measure()
+            return
+        if prefix or self.fullscreen:
+            return
+        first = numbers.split(";")[0]
+        n = int(first) if first.isdigit() else 0
+        row, last = self.rows[self.y], (self.width or 10**6) - 1
+        if command == "A":
+            self.y = max(0, self.y - (n or 1))
+        elif command == "B":
+            self.y = min(len(self.rows) - 1, self.y + (n or 1))
+        elif command == "C":
+            self.x = min(last, self.x + (n or 1))
+        elif command == "D":
+            self.x = max(0, min(self.x, last) - (n or 1))
+        elif command == "G":
+            self.x = min(last, max(0, n - 1))
+        elif command in "Hf":
+            # jump to the top (clear): keep what was there, start below it
+            self.y = len(self.rows) - 1
+            if self.rows[self.y]:
+                self.down()
+            self.commit(self.y)
+            self.x = 0
+        elif command == "K":
+            if n == 0:
+                del row[self.x:]
+            else:
+                end = len(row) if n == 2 else min(len(row), self.x + 1)
+                row[:end] = " " * end
+        elif command == "J" and n == 0:
+            del row[self.x:]
+            del self.rows[self.y + 1:], self.wrapped[self.y + 1:]
+            self.wrapped[self.y] = False
+        elif command == "P":
+            del row[self.x:self.x + (n or 1)]
+        elif command == "@":
+            row[self.x:self.x] = " " * (n or 1)
+        elif command == "X":
+            for i in range(self.x, min(len(row), self.x + (n or 1))):
+                row[i] = " "
+
+    def feed(self, data):
+        """Replay data; return an unfinished escape sequence, if any."""
+        at = 0
+        while at < len(data):
+            match = TOKEN.match(data, at)
+            if not match:  # an escape sequence that is cut off or unknown
+                if len(data) - at < 4096:
+                    return data[at:]
+                at += 1
+                continue
+            at, token = match.end(), match.group()
+            if match.group(3):
+                self.csi(*match.groups())
+            elif token[0] == "\x1b" or self.fullscreen:
+                continue
+            elif token == "\n":
+                self.down()
+                if len(self.rows) > 2 * KEEP:
+                    self.commit(max(0, min(self.y, len(self.rows) - KEEP)))
+            elif token == "\r":
+                self.x = 0
+            elif token == "\b":
+                self.x = max(0, self.x - 1)
+            elif token == "\t":
+                self.x = (self.x // 8 + 1) * 8
+            elif token[0] >= " " and token != "\x7f":
+                self.put(token)
+        return ""
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    screen = Screen()
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def stop(*_):
+        raise SystemExit
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
+    rest = ""
+    try:
+        while chunk := os.read(0, 65536):
+            rest = screen.feed(rest + decoder.decode(chunk))
+    finally:
+        while screen.rows and not screen.rows[-1]:
+            screen.rows.pop()
+        screen.commit(len(screen.rows))
+
+
+if __name__ == "__main__":
+    main()
