@@ -67,7 +67,7 @@ docker run -it --rm `
 | **yq**                 | 4.55.1  | YAML processor                                 |
 | **tmux**               | 3.8a    | Built from source, dual prefix (Ctrl-j, Ctrl-f) |
 | **starship**           | 1.28.0  | Custom prompt                                  |
-| **thefuck**            | pinned commit | Type `fuck` to fix the last command      |
+| **thefuck**            | pinned commit | Type `fk` to fix the last command        |
 | **tldr**               | 3.4.3   | Short command help, alias `tl` (needs internet) |
 | **fzf**, **jq**, **openssl**, `dig`, `mtr`, … | from the OS | Versions follow the base image |
 
@@ -113,6 +113,7 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * Alt+Arrows = move between panes
 * Shift+Arrows = switch windows
 * `<prefix> z` = zoom a pane
+* `<prefix> [` = copy mode: `v` selects, `y` copies to your terminal's clipboard
 
 ---
 

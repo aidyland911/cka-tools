@@ -145,9 +145,10 @@ krunng() { # krunng <name> [ns]
 alias jp='jq -r'                # jp ".items[].metadata.name"
 alias yget='yq -r'              # yget ".spec.template.spec.containers[].image"
 
-# ----- thefuck (type 'fuck' to fix last command) -----
+# ----- thefuck (type 'fk' or 'fuck' to fix the last command) -----
 if command -v thefuck >/dev/null 2>&1; then
   eval "$(thefuck --alias)" 2>/dev/null || true
+  alias fk='fuck'
 fi
 
 # ----- tldr (tealdeer) -----
