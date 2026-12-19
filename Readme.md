@@ -73,7 +73,7 @@ docker run -it --rm `
 | **starship**           | 1.28.0  | Custom prompt                                  |
 | **thefuck**            | pinned commit | Type `fk` to fix the last command        |
 | **tldr**               | 3.4.3   | Short command help, alias `tl` (needs internet) |
-| **fzf**, **jq**, **openssl**, `dig`, `mtr`, … | from the OS | Versions follow the base image |
+| **fzf**, **jq**, **openssl**, `dig`, `mtr`, `ncdu`, … | from the OS | Versions follow the base image |
 
 ---
 

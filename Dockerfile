@@ -161,7 +161,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         bash-completion bind9-dnsutils ca-certificates curl figlet file fzf git gnupg \
         iproute2 iputils-ping jq less libevent-core-2.1-7t64 libtinfo6 \
-        libxcb1 libxcb-render0 libxcb-shape0 libxcb-xfixes0 mtr-tiny net-tools \
+        libxcb1 libxcb-render0 libxcb-shape0 libxcb-xfixes0 mtr-tiny ncdu net-tools \
         openssh-client openssl procps python3 sudo traceroute tree unzip vim wget \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 -s /bin/bash student \
@@ -196,7 +196,7 @@ FROM alpine-base AS alpine
 ARG JLESS_VERSION
 RUN apk add --no-cache "jless~${JLESS_VERSION}" \
         bash bash-completion bind-tools ca-certificates coreutils curl figlet file fzf git gnupg \
-        iproute2 iputils jq less libevent mtr ncurses-libs ncurses-terminfo-base net-tools \
+        iproute2 iputils jq less libevent mtr ncdu ncurses-libs ncurses-terminfo-base net-tools \
         openssh-client openssl procps-ng python3 sudo tar traceroute tree unzip vim wget \
     && adduser -D -u 1000 -s /bin/bash student \
     && echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-student \

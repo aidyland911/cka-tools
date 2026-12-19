@@ -93,6 +93,7 @@ prompt_switches() {
   [[ $on == *student@* && $on == *typed* && $off == *➜* && $off != *student@* ]]
 }
 check "ompon and ompoff"              prompt_switches
+check "ncdu scans a folder"           ncdu -0 -o /dev/null /etc/bashrc.d
 check "thefuck runs"                  thefuck --version
 check "fk corrects a typo"            fk_works
 check "tldr runs"                     tldr --version

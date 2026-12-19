@@ -32,7 +32,7 @@ while read -r tool want; do
   fi
 done < "$versions"
 
-for tool in curl dig figlet figurine file fzf git gpg ip jq less lolcat mtr netstat \
+for tool in curl dig figlet figurine file fzf git gpg ip jq less lolcat mtr ncdu netstat \
             openssl ping pomo ps python3 ssh sudo thefuck tldr traceroute tree unzip vim wget; do
   if command -v "$tool" >/dev/null 2>&1; then
     printf 'ok    %s\n' "$tool"
