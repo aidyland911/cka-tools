@@ -1,0 +1,5 @@
+# Replaces the "clipboard" crate when building jless (see the Dockerfile).
+[package]
+name = "clipboard"
+version = "0.5.3"
+edition = "2018"

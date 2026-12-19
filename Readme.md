@@ -67,7 +67,7 @@ docker run -it --rm `
 | **yq**                 | 4.55.1  | YAML processor                                 |
 | **oh-my-posh**         | 31.7.0  | Optional prompt, off until you run `ompon`     |
 | **lnav**               | 0.14.1  | Log viewer: `k logs web \| lnav`                |
-| **jless**              | 0.9.0   | JSON/YAML tree viewer                          |
+| **jless**              | 0.9.0   | JSON/YAML tree viewer, `yy` copies, `yp` copies the path |
 | **kubectl neat**       | 2.0.4   | Hides server-generated fields                  |
 | **tmux**               | 3.8a    | Built from source, dual prefix (Ctrl-j, Ctrl-f) |
 | **starship**           | 1.28.0  | Custom prompt                                  |

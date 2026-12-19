@@ -56,6 +56,14 @@ jless_opens() {
   tmux capture-pane -p -t j; tmux kill-session -t j
 }
 jless_prints_path() { jless_opens | tee /dev/stderr | grep -F '.spec.template.spec.containers[0].image'; }
+jless_copies() {
+  tmux new-session -d -s y -x 100 -y 30 'jless /tmp/web.json' && sleep 1
+  local key
+  for key in / image Enter y y; do tmux send-keys -t y "$key"; sleep 0.7; done
+  tmux capture-pane -p -t y | tail -2
+  local copied; copied=$(tmux show-buffer); tmux kill-session -t y
+  echo "copied: $copied"; [ "$copied" = '"nginx"' ]
+}
 lnav_reads_logs() {
   printf '2026-01-01T10:00:00 INFO start\n2026-01-01T10:00:01 ERROR boom\n' > /tmp/app.log
   timeout 20 lnav -n -c ':filter-in boom' /tmp/app.log | tee /dev/stderr | grep boom
@@ -72,6 +80,7 @@ check "starship prompt"               in_login_shell 'declare -F starship_precmd
 check "vim settings"                  grep -q 'set expandtab' ~/.vimrc
 check "kubectl neat"                  neat_works
 check "jless opens and prints a path" jless_prints_path
+check "jless yy copies"               jless_copies
 check "lnav reads and filters logs"   lnav_reads_logs
 ls_is_coloured() {
   mkdir -p /tmp/colour/dir

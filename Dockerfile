@@ -37,10 +37,8 @@ ARG LNAV_VERSION=0.14.1
 ARG LNAV_SHA256=ec1750f0a6962eed6bb85ad4249457894f190e961277c56d69c47eecce9e705e
 ARG NEAT_VERSION=2.0.4
 ARG NEAT_SHA256=2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3f25
-# Debian uses this release binary. It needs glibc, so Alpine uses its own
-# package of the same version.
 ARG JLESS_VERSION=0.9.0
-ARG JLESS_SHA256=a1e0eb63ef347adc649989ac5c7d2dc896df6d494622b953c86e3a248e733a93
+ARG JLESS_COMMIT=21dd6100edb47145bb9570931bec29697bcd0d9b
 ARG TMUX_VERSION=3.8a
 ARG TMUX_SHA256=fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9
 ARG TMUX_LOGGING_COMMIT=b5c5f7b9bc679ca161a442e932d6186da8d3538f
@@ -55,7 +53,7 @@ ARG KUBECTL_VERSION KUBECTL_SHA256 KUBECTX_VERSION KUBECTX_SHA256 KUBENS_SHA256
 ARG HELM_VERSION HELM_SHA256 KUSTOMIZE_VERSION KUSTOMIZE_SHA256
 ARG YQ_VERSION YQ_SHA256 STERN_VERSION STERN_SHA256 K9S_VERSION K9S_SHA256
 ARG STARSHIP_VERSION STARSHIP_SHA256 FIGURINE_VERSION FIGURINE_SHA256
-ARG OMP_VERSION OMP_SHA256 LNAV_VERSION LNAV_SHA256 NEAT_VERSION NEAT_SHA256 JLESS_VERSION JLESS_SHA256
+ARG OMP_VERSION OMP_SHA256 LNAV_VERSION LNAV_SHA256 NEAT_VERSION NEAT_SHA256 JLESS_VERSION
 ARG TMUX_VERSION TMUX_SHA256 TMUX_LOGGING_COMMIT
 RUN apk add --no-cache curl git
 WORKDIR /dl
@@ -87,12 +85,9 @@ RUN set -eux; \
     fetch "$gh/JanDeDobbeleer/oh-my-posh/releases/download/v${OMP_VERSION}/posh-linux-amd64" "$OMP_SHA256" /out/oh-my-posh; \
     fetch "$gh/tstack/lnav/releases/download/v${LNAV_VERSION}/lnav-${LNAV_VERSION}-linux-musl-x86_64.zip" "$LNAV_SHA256" lnav.zip; \
     fetch "$gh/itaysk/kubectl-neat/releases/download/v${NEAT_VERSION}/kubectl-neat_linux_amd64.tar.gz" "$NEAT_SHA256" neat.tgz; \
-    fetch "$gh/PaulJuliusMartinez/jless/releases/download/v${JLESS_VERSION}/jless-v${JLESS_VERSION}-x86_64-unknown-linux-gnu.zip" "$JLESS_SHA256" jless.zip; \
-    mkdir -p /out-debian; \
     unzip -p lnav.zip "lnav-${LNAV_VERSION}/lnav" > /out/lnav; \
-    unzip -p jless.zip jless > /out-debian/jless; \
     tar -xzf neat.tgz -C /out kubectl-neat; \
-    chown 0:0 /out/kubectl-neat; chmod 0755 /out/oh-my-posh /out/lnav /out/kubectl-neat /out-debian/jless
+    chown 0:0 /out/kubectl-neat; chmod 0755 /out/oh-my-posh /out/lnav /out/kubectl-neat
 # tmux source, compiled once per distribution below
 RUN fetch "https://github.com/tmux/tmux/releases/download/${TMUX_VERSION}/tmux-${TMUX_VERSION}.tar.gz" "$TMUX_SHA256" /tmux.tgz
 # a commit hash already verifies its own contents
@@ -107,9 +102,26 @@ RUN printf '%s %s\n' \
       oh-my-posh "$OMP_VERSION" lnav "$LNAV_VERSION" kubectl-neat "$NEAT_VERSION" jless "$JLESS_VERSION" \
       tmux "$TMUX_VERSION" > /versions
 
+# ============ Shared: jless, built so that copying works without a desktop ============
+# Static, so the same binary runs on Alpine and Debian.
+FROM alpine-base AS jless
+ARG JLESS_VERSION JLESS_COMMIT
+RUN apk add --no-cache cargo git
+RUN git clone -q --depth 1 --branch "v${JLESS_VERSION}" https://github.com/PaulJuliusMartinez/jless /src \
+    && test "$(git -C /src rev-parse HEAD)" = "$JLESS_COMMIT"
+COPY jless-clipboard/ /jless-clipboard/
+WORKDIR /src
+# --target keeps the static flags away from build-time helpers
+RUN printf '\n[patch.crates-io]\nclipboard = { path = "/jless-clipboard" }\n' >> Cargo.toml \
+    && cargo update -p clipboard \
+    && target="$(rustc -vV | sed -n 's/^host: //p')" \
+    && RUSTFLAGS="-C target-feature=+crt-static -C strip=symbols" cargo build --release --target "$target" \
+    && install -D "target/$target/release/jless" /out/jless
+
 # ============ Shared: every file that is identical in both images ============
 FROM scratch AS rootfs
 COPY --from=tools /out/ /usr/local/bin/
+COPY --from=jless /out/ /usr/local/bin/
 COPY --from=tools /versions /usr/local/share/cka-tools/versions
 COPY --chmod=0755 bin/ /usr/local/bin/
 COPY --chmod=0755 pomo/pomo /usr/local/bin/pomo
@@ -161,13 +173,12 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         bash-completion bind9-dnsutils ca-certificates curl figlet file fzf git gnupg \
         iproute2 iputils-ping jq less libevent-core-2.1-7t64 libtinfo6 \
-        libxcb1 libxcb-render0 libxcb-shape0 libxcb-xfixes0 mtr-tiny ncdu net-tools \
+        mtr-tiny ncdu net-tools \
         openssh-client openssl procps python3 sudo traceroute tree unzip vim wget \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 -s /bin/bash student \
     && echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-student \
     && chmod 0440 /etc/sudoers.d/90-student
-COPY --from=tools /out-debian/ /usr/local/bin/
 COPY --from=debian-tmux /out/usr/local/bin/tmux /usr/local/bin/tmux
 COPY --from=debian-python /opt/pytools /opt/pytools
 COPY --from=rootfs / /
@@ -193,8 +204,7 @@ LABEL org.opencontainers.image.title="cka-tools" \
 
 # ============ Final image: Alpine (default) ============
 FROM alpine-base AS alpine
-ARG JLESS_VERSION
-RUN apk add --no-cache "jless~${JLESS_VERSION}" \
+RUN apk add --no-cache \
         bash bash-completion bind-tools ca-certificates coreutils curl figlet file fzf git gnupg \
         iproute2 iputils jq less libevent mtr ncdu ncurses-libs ncurses-terminfo-base net-tools \
         openssh-client openssl procps-ng python3 sudo tar traceroute tree unzip vim wget \
