@@ -1,0 +1,9 @@
+*
+!bashrc.d/
+!bin/
+!entrypoint.sh
+!home/
+!jless-clipboard/
+!pomo/
+!requirements.txt
+**/*:Zone.Identifier

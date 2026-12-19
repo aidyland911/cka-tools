@@ -1,0 +1,14 @@
+# Python command-line extras, installed into /opt/pytools in both images.
+colorama==0.4.6
+decorator==5.2.1
+lolcat==1.4
+psutil==7.2.1
+pyte==0.8.2
+setuptools==70.3.0
+shtab==1.8.0
+six==1.17.0
+termcolor==3.3.0
+tldr==3.4.3
+wcwidth==0.2.14
+# The last PyPI release (3.32) breaks on current Python, so pin a commit.
+thefuck @ git+https://github.com/nvbn/thefuck.git@c7e7e1d884d3bb241ea6448f72a989434c2a35ec

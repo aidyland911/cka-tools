@@ -6,16 +6,27 @@ It comes preloaded with the most common tools, Starship prompt, and tmux config 
 
 ---
 
+## 🐧 Two Images
+
+Both images are built from one `Dockerfile`, with the same tools, versions, aliases and dotfiles. Only the operating system differs.
+
+| Target   | Base                 | Pick it when                                     |
+| -------- | -------------------- | ------------------------------------------------ |
+| `alpine` | Alpine 3.25.1        | You want the smaller image                       |
+| `debian` | Debian trixie (slim) | You need to add software that requires glibc     |
+
+Images are amd64 only. Use a versioned tag such as `v8-alpine`, not `latest`.
+
 ## 🚀 How to Run
 
-Pull from Docker Hub and start a container:
+Both images are on [Docker Hub](https://hub.docker.com/r/aidyland911/cka-tools/tags). Use `v8-debian` for the Debian one.
 
 ```bash
 docker run -it --rm \
   --name cka-tools \
   --hostname cka-tools \
   -v $HOME/.kube:/home/student/.kube \
-  aidyland911/cka-tools:latest
+  aidyland911/cka-tools:v8-alpine
 ```
 
 Windows PowerShell:
@@ -25,25 +36,48 @@ docker run -it --rm `
   --name cka-tools `
   --hostname cka-tools `
   -v "$HOME\.kube:/home/student/.kube" `
-  aidyland911/cka-tools:latest
+  aidyland911/cka-tools:v8-alpine
 ```
+
+## 🔨 How to Build
+
+Needs Docker with BuildKit (the `docker buildx` plugin).
+
+```bash
+docker build --target alpine --build-arg IMAGE_VERSION=v8 -t cka-tools:v8-alpine .
+docker build --target debian --build-arg IMAGE_VERSION=v8 -t cka-tools:v8-debian .
+
+# run the same checks as CI
+tests/check-image.sh cka-tools:v8-alpine
+tests/check-image.sh cka-tools:v8-debian
+```
+
+To bump a tool, change its version **and** SHA256 at the top of the `Dockerfile`. The build fails if they don't match.
+
+To publish a release, push a version tag (`git tag v8 && git push origin v8`). GitHub builds and checks both images, then pushes them to Docker Hub. A published version is never overwritten.
 
 ---
 
 ## 🔧 Installed Tools
 
-| Tool          | Version (at build)       | Notes                                |
-| ------------- | ------------------------ | ------------------------------------ |
-| **kubectl**   | v1.30.4                  | Main CLI                             |
-| **kubectx**   | v0.9.5                   | Switch context quickly               |
-| **kubens**    | v0.9.5                   | Switch namespaces quickly            |
-| **helm**      | v3.15.4                  | Helm charts                          |
-| **kustomize** | v5.4.2                   | Manifest customization               |
-| **yq**        | v4.44.3                  | YAML processor                       |
-| **jq**        | latest Debian pkg        | JSON processor                       |
-| **stern**     | v1.30.0                  | Log tailing                          |
-| **tmux**      | v3.4 (built from source) | Dual prefix enabled (Ctrl-j, Ctrl-f) |
-| **starship**  | latest stable            | Custom prompt                        |
+| Tool                   | Version | Notes                                          |
+| ---------------------- | ------- | ---------------------------------------------- |
+| **kubectl**            | 1.38.0  | Main CLI                                       |
+| **kubectx / kubens**   | 0.11.0  | Switch context / namespace quickly             |
+| **helm**               | 4.3.3   | Helm charts                                    |
+| **kustomize**          | 5.8.3   | Manifest customization                         |
+| **k9s**                | 0.60.0  | Terminal UI for clusters                       |
+| **stern**              | 1.35.0  | Log tailing                                    |
+| **yq**                 | 4.55.1  | YAML processor                                 |
+| **oh-my-posh**         | 31.7.0  | Optional prompt, off until you run `ompon`     |
+| **lnav**               | 0.14.1  | Log viewer: `k logs web \| lnav`                |
+| **jless**              | 0.9.0   | JSON/YAML tree viewer, `yy` copies, `yp` copies the path |
+| **kubectl neat**       | 2.0.4   | Hides server-generated fields                  |
+| **tmux**               | 3.8a    | Built from source, dual prefix (Ctrl-j, Ctrl-f) |
+| **starship**           | 1.28.0  | Custom prompt                                  |
+| **thefuck**            | pinned commit | Type `fk` to fix the last command        |
+| **tldr**               | 3.4.3   | Short command help, alias `tl` (needs internet) |
+| **fzf**, **jq**, **openssl**, `dig`, `mtr`, `ncdu`, … | from the OS | Versions follow the base image |
 
 ---
 
@@ -54,7 +88,7 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * `k` → `kubectl`
 * `kgp` → `kubectl get pods -o wide`
 * `kgn` → `kubectl get nodes -o wide`
-* `kgs` → `kubectl get svc -o wide`
+* `kgsvc` → `kubectl get svc -o wide`
 * `kga` → `kubectl get all`
 * `kdesc` → `kubectl describe`
 * `kl` → `kubectl logs`
@@ -63,7 +97,6 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * `kaf` → `kubectl apply -f`
 * `kdf` → `kubectl delete -f`
 * `ky` → `kubectl -o yaml`
-* `kj` → `kubectl -o json`
 * `kc` → `kubectx`
 * `kn` → `kubens`
 
@@ -71,6 +104,8 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 
 * `ksetns <ns>` → set current namespace
 * `ksecret <name>` → decode secret data
+* `kj <type> <name>` → browse an object in jless, cleaned by `kubectl neat`
+* `kjr <type> <name>` → the same with everything, including `status`
 * `kpf <pod> <local:remote> [container]` → port-forward
 * `kshell <pod> [container]` → exec into a pod with bash/sh
 * `kdebug <pod> [container]` → ephemeral debug container (busybox)
@@ -87,6 +122,8 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * Alt+Arrows = move between panes
 * Shift+Arrows = switch windows
 * `<prefix> z` = zoom a pane
+* `<prefix> P` = start or stop logging the pane to `~/tmux-*.log` as readable text
+* `<prefix> [` = copy mode: `v` selects, `y` copies to your terminal's clipboard
 
 ---
 
@@ -103,6 +140,8 @@ Prompt shows:
 * Current directory
 * ➜ or ✖ symbol based on last command exit code
 
+Prefer oh-my-posh? Run `ompon` to switch the current shell, and `ompoff` to go back. Its theme needs a [Nerd Font](https://www.nerdfonts.com) in your terminal.
+
 ---
 
 ## 🛠 Tips
@@ -118,10 +157,10 @@ Prompt shows:
 * Start directly in tmux:
 
   ```bash
-  docker run -it --rm aidyland911/cka-tools tmux
+  docker run -it --rm aidyland911/cka-tools:v8-alpine tmux
   ```
 
-* Quick version check of all tools:
+* Check that every tool is present and at its pinned version:
 
   ```bash
   verify-cka-tools

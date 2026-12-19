@@ -24,6 +24,14 @@ if command -v kubectl >/dev/null 2>&1; then
 fi
 command -v helm >/dev/null 2>&1 && source <(helm completion bash)
 
+# fzf key bindings + completion (built into fzf, so the same on Debian and Alpine)
+command -v fzf >/dev/null 2>&1 && eval "$(fzf --bash)"
+
+# Colours (only when printing to a terminal, so pipes and files stay plain)
+command -v dircolors >/dev/null 2>&1 && eval "$(dircolors -b)"
+alias ls='ls -h --color=auto'
+alias grep='grep --color=auto'
+
 # Handy aliases
 alias ll='ls -alF'
 alias la='ls -A'
@@ -33,7 +41,6 @@ alias c='clear'
 alias kgp='kubectl get pods -o wide 2>/dev/null'
 alias kgn='kubectl get nodes -o wide 2>/dev/null'
 alias ky='kubectl -o yaml 2>/dev/null'
-alias kj='kubectl -o json 2>/dev/null'
 alias kn='kubens 2>/dev/null'
 alias kc='kubectx 2>/dev/null'
 
@@ -55,3 +62,9 @@ if command -v starship >/dev/null 2>&1 && [ -n "$PS1" ]; then
   eval "$(starship init bash)"
 fi
 export PATH="$HOME/.local/bin:$PATH"
+
+# CKA aliases, functions and banner (the only place these are loaded)
+for f in /etc/bashrc.d/*.sh; do
+  [ -r "$f" ] && . "$f"
+done
+unset f
