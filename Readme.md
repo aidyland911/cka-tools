@@ -17,6 +17,28 @@ Both images are built from one `Dockerfile`, with the same tools, versions, alia
 
 Images are amd64 only. Use a versioned tag such as `v8-alpine`, not `latest`.
 
+## 🚀 How to Run
+
+Both images are on [Docker Hub](https://hub.docker.com/r/aidyland911/cka-tools/tags). Use `v8-debian` for the Debian one.
+
+```bash
+docker run -it --rm \
+  --name cka-tools \
+  --hostname cka-tools \
+  -v $HOME/.kube:/home/student/.kube \
+  aidyland911/cka-tools:v8-alpine
+```
+
+Windows PowerShell:
+
+```powershell
+docker run -it --rm `
+  --name cka-tools `
+  --hostname cka-tools `
+  -v "$HOME\.kube:/home/student/.kube" `
+  aidyland911/cka-tools:v8-alpine
+```
+
 ## 🔨 How to Build
 
 Needs Docker with BuildKit (the `docker buildx` plugin).
@@ -32,25 +54,7 @@ tests/check-image.sh cka-tools:v8-debian
 
 To bump a tool, change its version **and** SHA256 at the top of the `Dockerfile`. The build fails if they don't match.
 
-## 🚀 How to Run
-
-```bash
-docker run -it --rm \
-  --name cka-tools \
-  --hostname cka-tools \
-  -v $HOME/.kube:/home/student/.kube \
-  cka-tools:v8-alpine
-```
-
-Windows PowerShell:
-
-```powershell
-docker run -it --rm `
-  --name cka-tools `
-  --hostname cka-tools `
-  -v "$HOME\.kube:/home/student/.kube" `
-  cka-tools:v8-alpine
-```
+To publish a release, push a version tag (`git tag v8 && git push origin v8`). GitHub builds and checks both images, then pushes them to Docker Hub. A published version is never overwritten.
 
 ---
 
@@ -153,7 +157,7 @@ Prefer oh-my-posh? Run `ompon` to switch the current shell, and `ompoff` to go b
 * Start directly in tmux:
 
   ```bash
-  docker run -it --rm cka-tools:v8-alpine tmux
+  docker run -it --rm aidyland911/cka-tools:v8-alpine tmux
   ```
 
 * Check that every tool is present and at its pinned version:
