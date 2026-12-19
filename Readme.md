@@ -65,6 +65,10 @@ docker run -it --rm `
 | **k9s**                | 0.60.0  | Terminal UI for clusters                       |
 | **stern**              | 1.35.0  | Log tailing                                    |
 | **yq**                 | 4.55.1  | YAML processor                                 |
+| **oh-my-posh**         | 31.7.0  | Optional prompt, off until you run `ompon`     |
+| **lnav**               | 0.14.1  | Log viewer: `k logs web \| lnav`                |
+| **jless**              | 0.9.0   | JSON/YAML tree viewer                          |
+| **kubectl neat**       | 2.0.4   | Hides server-generated fields                  |
 | **tmux**               | 3.8a    | Built from source, dual prefix (Ctrl-j, Ctrl-f) |
 | **starship**           | 1.28.0  | Custom prompt                                  |
 | **thefuck**            | pinned commit | Type `fk` to fix the last command        |
@@ -89,7 +93,6 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * `kaf` → `kubectl apply -f`
 * `kdf` → `kubectl delete -f`
 * `ky` → `kubectl -o yaml`
-* `kj` → `kubectl -o json`
 * `kc` → `kubectx`
 * `kn` → `kubens`
 
@@ -97,6 +100,8 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 
 * `ksetns <ns>` → set current namespace
 * `ksecret <name>` → decode secret data
+* `kj <type> <name>` → browse an object in jless, cleaned by `kubectl neat`
+* `kjr <type> <name>` → the same with everything, including `status`
 * `kpf <pod> <local:remote> [container]` → port-forward
 * `kshell <pod> [container]` → exec into a pod with bash/sh
 * `kdebug <pod> [container]` → ephemeral debug container (busybox)
@@ -130,6 +135,8 @@ Prompt shows:
 * Hostname = `cka-tools`
 * Current directory
 * ➜ or ✖ symbol based on last command exit code
+
+Prefer oh-my-posh? Run `ompon` to switch the current shell, and `ompoff` to go back. Its theme needs a [Nerd Font](https://www.nerdfonts.com) in your terminal.
 
 ---
 

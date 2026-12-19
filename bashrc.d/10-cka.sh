@@ -41,7 +41,6 @@ if command -v kubectl >/dev/null 2>&1; then
 
   # Output modes
   alias ky='kubectl -o yaml'
-  alias kj='kubectl -o json'
 
   # Context/Namespace via kubectx/kubens if present
   command -v kubectx >/dev/null 2>&1 && alias kc='kubectx'
@@ -84,6 +83,12 @@ ksecret() {
     | jq -r '.data | to_entries[] | "\(.key)=\(.value|@base64d)"'
 }
 
+# kj  <type> <name> [flags] : browse an object in jless, without the noise
+# kjr <type> <name> [flags] : the same, complete (status, managedFields)
+# ex: kj pod web -n default
+kj()  { kubectl get "$@" -o json | kubectl neat -o json | jless; }
+kjr() { kubectl get "$@" -o json | jless; }
+
 # kpf <pod> <localPort:remotePort> [container]
 # ex: kpf web-7df 8080:80 or kpf web-7df 8080:80 app
 kpf() {
@@ -125,6 +130,14 @@ kexplain() {
   [ -z "$1" ] && { echo "Usage: kexplain <type[.fieldPath]>"; return 2; }
   kubectl explain "$1" --recursive
 }
+
+# ompon / ompoff : switch this shell's prompt to oh-my-posh and back to starship
+# (the theme needs a Nerd Font in your terminal)
+ompon() {
+  unset PROMPT_COMMAND PS0   # starship's hooks would keep redrawing its prompt
+  eval "$(oh-my-posh init bash --config "$HOME/.config/ohmyposh/holoconsole.omp.json")"
+}
+ompoff() { exec bash -l; }
 
 # dry-run helpers
 alias kapplyd='kubectl apply --dry-run=client -f'

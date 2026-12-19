@@ -46,16 +46,53 @@ logging_is_readable() {
     && [ "$(cat -s "$log" | wc -l)" = "$(wc -l < "$log")" ] \
     && ! grep -q "$(printf '[\033\010]')" "$log"
 }
+manifest() { kubectl create deployment web --image=nginx --dry-run=client -o json; }
+neat_works() { manifest | kubectl neat -o json | jq -e '.metadata.name == "web" and (has("status") | not)'; }
+jless_opens() {
+  manifest > /tmp/web.json
+  tmux new-session -d -s j -x 100 -y 30 'jless /tmp/web.json' && sleep 1
+  local key
+  for key in / image Enter p P; do tmux send-keys -t j "$key"; sleep 0.7; done
+  tmux capture-pane -p -t j; tmux kill-session -t j
+}
+jless_prints_path() { jless_opens | tee /dev/stderr | grep -F '.spec.template.spec.containers[0].image'; }
+lnav_reads_logs() {
+  printf '2026-01-01T10:00:00 INFO start\n2026-01-01T10:00:01 ERROR boom\n' > /tmp/app.log
+  timeout 20 lnav -n -c ':filter-in boom' /tmp/app.log | tee /dev/stderr | grep boom
+}
 check "runs as student"               test "$(id -un):$(id -u)" = student:1000
 check "passwordless sudo"             sudo -n true
 check "home and .kube are writable"   touch ~/.x ~/.kube/x ~/.cache/x ~/.config/x ~/.cache/pomo/x /work/x
 check "aliases in a login shell"      in_login_shell 'alias k kgp kgsvc tl fk && type fuck'
 check "aliases in a plain shell"      in_plain_shell 'alias k kgp kgsvc tl fk && type fuck'
-check "functions"                     in_login_shell 'declare -F ksetns kshell krunbb'
+check "functions"                     in_login_shell 'declare -F ksetns kshell krunbb kj kjr ompon ompoff'
 check "kubectl completion"            in_login_shell 'complete -p k && declare -F __start_kubectl'
 check "fzf key bindings"              in_login_shell 'declare -F __fzf_history__'
 check "starship prompt"               in_login_shell 'declare -F starship_precmd'
 check "vim settings"                  grep -q 'set expandtab' ~/.vimrc
+check "kubectl neat"                  neat_works
+check "jless opens and prints a path" jless_prints_path
+check "lnav reads and filters logs"   lnav_reads_logs
+ls_is_coloured() {
+  mkdir -p /tmp/colour/dir
+  tmux new-session -d -s c "bash -l" && sleep 3
+  tmux send-keys -t c 'ls /tmp/colour' Enter; sleep 1
+  tmux capture-pane -e -p -t c | cat -v | tee /dev/stderr | grep -E '\[[0-9;]*34m.*dir'
+  local found=$?; tmux kill-session -t c; return $found
+}
+check "ls is coloured in a terminal"  ls_is_coloured
+prompt_switches() {
+  local on off
+  tmux new-session -d -s p -x 120 -y 40 "bash -l" && sleep 3
+  tmux send-keys -t p 'clear; ompon' Enter; sleep 2
+  tmux send-keys -t p 'echo typed' Enter; sleep 1
+  on=$(tmux capture-pane -p -t p)
+  tmux send-keys -t p 'ompoff' Enter; sleep 3
+  off=$(tmux capture-pane -p -t p | grep -v '^$' | tail -1); tmux kill-session -t p
+  echo "$on"; echo "after ompoff: $off"
+  [[ $on == *student@* && $on == *typed* && $off == *➜* && $off != *student@* ]]
+}
+check "ompon and ompoff"              prompt_switches
 check "thefuck runs"                  thefuck --version
 check "fk corrects a typo"            fk_works
 check "tldr runs"                     tldr --version

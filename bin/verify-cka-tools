@@ -13,8 +13,10 @@ report() {
     kubectl)         run kubectl version --client ;;
     kubectx|kubens)  run "$1" --version ;;
     helm)            run helm version --short ;;
+    kubectl-neat)    run kubectl-neat version ;;
     kustomize)       run kustomize version ;;
     k9s)             run k9s version --short ;;
+    lnav)            run lnav -V ;;
     tmux)            run tmux -V ;;
     *)               run "$1" --version ;;
   esac 2>&1

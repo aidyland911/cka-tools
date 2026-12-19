@@ -31,6 +31,16 @@ ARG STARSHIP_VERSION=1.28.0
 ARG STARSHIP_SHA256=fbb1a6b10f148b0cc7a174601430d0f29b80df2a115f2ab2cfc3b1c744df0e04
 ARG FIGURINE_VERSION=1.3.0
 ARG FIGURINE_SHA256=e72430de0ca4b4b4548495d803856f5fec223f43c59a97a0bfcc714710d5032a
+ARG OMP_VERSION=31.7.0
+ARG OMP_SHA256=bcc5daab2b979254e83c0dcd2d8b72580f07ced682eafb4c6cd68229c9686664
+ARG LNAV_VERSION=0.14.1
+ARG LNAV_SHA256=ec1750f0a6962eed6bb85ad4249457894f190e961277c56d69c47eecce9e705e
+ARG NEAT_VERSION=2.0.4
+ARG NEAT_SHA256=2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3f25
+# Debian uses this release binary. It needs glibc, so Alpine uses its own
+# package of the same version.
+ARG JLESS_VERSION=0.9.0
+ARG JLESS_SHA256=a1e0eb63ef347adc649989ac5c7d2dc896df6d494622b953c86e3a248e733a93
 ARG TMUX_VERSION=3.8a
 ARG TMUX_SHA256=fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9
 ARG TMUX_LOGGING_COMMIT=b5c5f7b9bc679ca161a442e932d6186da8d3538f
@@ -45,6 +55,7 @@ ARG KUBECTL_VERSION KUBECTL_SHA256 KUBECTX_VERSION KUBECTX_SHA256 KUBENS_SHA256
 ARG HELM_VERSION HELM_SHA256 KUSTOMIZE_VERSION KUSTOMIZE_SHA256
 ARG YQ_VERSION YQ_SHA256 STERN_VERSION STERN_SHA256 K9S_VERSION K9S_SHA256
 ARG STARSHIP_VERSION STARSHIP_SHA256 FIGURINE_VERSION FIGURINE_SHA256
+ARG OMP_VERSION OMP_SHA256 LNAV_VERSION LNAV_SHA256 NEAT_VERSION NEAT_SHA256 JLESS_VERSION JLESS_SHA256
 ARG TMUX_VERSION TMUX_SHA256 TMUX_LOGGING_COMMIT
 RUN apk add --no-cache curl git
 WORKDIR /dl
@@ -71,6 +82,17 @@ RUN set -eux; \
     tar -xzf helm.tgz -C "$out" --strip-components=1 linux-amd64/helm; \
     tar -xzf figurine.tgz -C "$out" --strip-components=1 deploy/figurine; \
     chown 0:0 "$out"/*; chmod 0755 "$out"/*
+RUN set -eux; \
+    gh=https://github.com; \
+    fetch "$gh/JanDeDobbeleer/oh-my-posh/releases/download/v${OMP_VERSION}/posh-linux-amd64" "$OMP_SHA256" /out/oh-my-posh; \
+    fetch "$gh/tstack/lnav/releases/download/v${LNAV_VERSION}/lnav-${LNAV_VERSION}-linux-musl-x86_64.zip" "$LNAV_SHA256" lnav.zip; \
+    fetch "$gh/itaysk/kubectl-neat/releases/download/v${NEAT_VERSION}/kubectl-neat_linux_amd64.tar.gz" "$NEAT_SHA256" neat.tgz; \
+    fetch "$gh/PaulJuliusMartinez/jless/releases/download/v${JLESS_VERSION}/jless-v${JLESS_VERSION}-x86_64-unknown-linux-gnu.zip" "$JLESS_SHA256" jless.zip; \
+    mkdir -p /out-debian; \
+    unzip -p lnav.zip "lnav-${LNAV_VERSION}/lnav" > /out/lnav; \
+    unzip -p jless.zip jless > /out-debian/jless; \
+    tar -xzf neat.tgz -C /out kubectl-neat; \
+    chown 0:0 /out/kubectl-neat; chmod 0755 /out/oh-my-posh /out/lnav /out/kubectl-neat /out-debian/jless
 # tmux source, compiled once per distribution below
 RUN fetch "https://github.com/tmux/tmux/releases/download/${TMUX_VERSION}/tmux-${TMUX_VERSION}.tar.gz" "$TMUX_SHA256" /tmux.tgz
 # a commit hash already verifies its own contents
@@ -82,6 +104,7 @@ RUN printf '%s %s\n' \
       kubectl "$KUBECTL_VERSION" kubectx "$KUBECTX_VERSION" kubens "$KUBECTX_VERSION" \
       helm "$HELM_VERSION" kustomize "$KUSTOMIZE_VERSION" yq "$YQ_VERSION" \
       stern "$STERN_VERSION" k9s "$K9S_VERSION" starship "$STARSHIP_VERSION" \
+      oh-my-posh "$OMP_VERSION" lnav "$LNAV_VERSION" kubectl-neat "$NEAT_VERSION" jless "$JLESS_VERSION" \
       tmux "$TMUX_VERSION" > /versions
 
 # ============ Shared: every file that is identical in both images ============
@@ -137,12 +160,14 @@ FROM debian-base AS debian
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         bash-completion bind9-dnsutils ca-certificates curl figlet file fzf git gnupg \
-        iproute2 iputils-ping jq less libevent-core-2.1-7t64 libtinfo6 mtr-tiny net-tools \
+        iproute2 iputils-ping jq less libevent-core-2.1-7t64 libtinfo6 \
+        libxcb1 libxcb-render0 libxcb-shape0 libxcb-xfixes0 mtr-tiny net-tools \
         openssh-client openssl procps python3 sudo traceroute tree unzip vim wget \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 -s /bin/bash student \
     && echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-student \
     && chmod 0440 /etc/sudoers.d/90-student
+COPY --from=tools /out-debian/ /usr/local/bin/
 COPY --from=debian-tmux /out/usr/local/bin/tmux /usr/local/bin/tmux
 COPY --from=debian-python /opt/pytools /opt/pytools
 COPY --from=rootfs / /
@@ -150,7 +175,7 @@ RUN ln -s /opt/pytools/bin/thefuck /opt/pytools/bin/tldr /opt/pytools/bin/lolcat
     && install -d -o student -g student /home/student/.kube /home/student/.cache /home/student/.config /work \
     && install -d -o student -g student -m 0700 /home/student/.cache/pomo
 
-ENV TZ=Etc/UTC LANG=C.UTF-8 SHELL=/bin/bash \
+ENV TZ=Etc/UTC LANG=C.UTF-8 SHELL=/bin/bash USER=student \
     STARSHIP_CONFIG=/home/student/.config/starship.toml \
     KUBECONFIG=/home/student/.kube/config
 USER student
@@ -168,7 +193,8 @@ LABEL org.opencontainers.image.title="cka-tools" \
 
 # ============ Final image: Alpine (default) ============
 FROM alpine-base AS alpine
-RUN apk add --no-cache \
+ARG JLESS_VERSION
+RUN apk add --no-cache "jless~${JLESS_VERSION}" \
         bash bash-completion bind-tools ca-certificates coreutils curl figlet file fzf git gnupg \
         iproute2 iputils jq less libevent mtr ncurses-libs ncurses-terminfo-base net-tools \
         openssh-client openssl procps-ng python3 sudo tar traceroute tree unzip vim wget \
@@ -182,7 +208,7 @@ RUN ln -s /opt/pytools/bin/thefuck /opt/pytools/bin/tldr /opt/pytools/bin/lolcat
     && install -d -o student -g student /home/student/.kube /home/student/.cache /home/student/.config /work \
     && install -d -o student -g student -m 0700 /home/student/.cache/pomo
 
-ENV TZ=Etc/UTC LANG=C.UTF-8 SHELL=/bin/bash \
+ENV TZ=Etc/UTC LANG=C.UTF-8 SHELL=/bin/bash USER=student \
     STARSHIP_CONFIG=/home/student/.config/starship.toml \
     KUBECONFIG=/home/student/.kube/config
 USER student
