@@ -6,16 +6,40 @@ It comes preloaded with the most common tools, Starship prompt, and tmux config 
 
 ---
 
-## 🚀 How to Run
+## 🐧 Two Images
 
-Pull from Docker Hub and start a container:
+Both images are built from one `Dockerfile`, with the same tools, versions, aliases and dotfiles. Only the operating system differs.
+
+| Target   | Base                 | Pick it when                                     |
+| -------- | -------------------- | ------------------------------------------------ |
+| `alpine` | Alpine 3.25.1        | You want the smaller image                       |
+| `debian` | Debian trixie (slim) | You need to add software that requires glibc     |
+
+Images are amd64 only. Use a versioned tag such as `v8-alpine`, not `latest`.
+
+## 🔨 How to Build
+
+Needs Docker with BuildKit (the `docker buildx` plugin).
+
+```bash
+docker build --target alpine --build-arg IMAGE_VERSION=v8 -t cka-tools:v8-alpine .
+docker build --target debian --build-arg IMAGE_VERSION=v8 -t cka-tools:v8-debian .
+
+# run the same checks as CI
+tests/check-image.sh cka-tools:v8-alpine
+tests/check-image.sh cka-tools:v8-debian
+```
+
+To bump a tool, change its version **and** SHA256 at the top of the `Dockerfile`. The build fails if they don't match.
+
+## 🚀 How to Run
 
 ```bash
 docker run -it --rm \
   --name cka-tools \
   --hostname cka-tools \
   -v $HOME/.kube:/home/student/.kube \
-  aidyland911/cka-tools:latest
+  cka-tools:v8-alpine
 ```
 
 Windows PowerShell:
@@ -25,25 +49,27 @@ docker run -it --rm `
   --name cka-tools `
   --hostname cka-tools `
   -v "$HOME\.kube:/home/student/.kube" `
-  aidyland911/cka-tools:latest
+  cka-tools:v8-alpine
 ```
 
 ---
 
 ## 🔧 Installed Tools
 
-| Tool          | Version (at build)       | Notes                                |
-| ------------- | ------------------------ | ------------------------------------ |
-| **kubectl**   | v1.30.4                  | Main CLI                             |
-| **kubectx**   | v0.9.5                   | Switch context quickly               |
-| **kubens**    | v0.9.5                   | Switch namespaces quickly            |
-| **helm**      | v3.15.4                  | Helm charts                          |
-| **kustomize** | v5.4.2                   | Manifest customization               |
-| **yq**        | v4.44.3                  | YAML processor                       |
-| **jq**        | latest Debian pkg        | JSON processor                       |
-| **stern**     | v1.30.0                  | Log tailing                          |
-| **tmux**      | v3.4 (built from source) | Dual prefix enabled (Ctrl-j, Ctrl-f) |
-| **starship**  | latest stable            | Custom prompt                        |
+| Tool                   | Version | Notes                                          |
+| ---------------------- | ------- | ---------------------------------------------- |
+| **kubectl**            | 1.38.0  | Main CLI                                       |
+| **kubectx / kubens**   | 0.11.0  | Switch context / namespace quickly             |
+| **helm**               | 4.3.3   | Helm charts                                    |
+| **kustomize**          | 5.8.3   | Manifest customization                         |
+| **k9s**                | 0.60.0  | Terminal UI for clusters                       |
+| **stern**              | 1.35.0  | Log tailing                                    |
+| **yq**                 | 4.55.1  | YAML processor                                 |
+| **tmux**               | 3.8a    | Built from source, dual prefix (Ctrl-j, Ctrl-f) |
+| **starship**           | 1.28.0  | Custom prompt                                  |
+| **thefuck**            | pinned commit | Type `fuck` to fix the last command      |
+| **tldr**               | 3.4.3   | Short command help, alias `tl` (needs internet) |
+| **fzf**, **jq**, **openssl**, `dig`, `mtr`, … | from the OS | Versions follow the base image |
 
 ---
 
@@ -54,7 +80,7 @@ Loaded from `/etc/bashrc.d/10-cka.sh`:
 * `k` → `kubectl`
 * `kgp` → `kubectl get pods -o wide`
 * `kgn` → `kubectl get nodes -o wide`
-* `kgs` → `kubectl get svc -o wide`
+* `kgsvc` → `kubectl get svc -o wide`
 * `kga` → `kubectl get all`
 * `kdesc` → `kubectl describe`
 * `kl` → `kubectl logs`
@@ -118,10 +144,10 @@ Prompt shows:
 * Start directly in tmux:
 
   ```bash
-  docker run -it --rm aidyland911/cka-tools tmux
+  docker run -it --rm cka-tools:v8-alpine tmux
   ```
 
-* Quick version check of all tools:
+* Check that every tool is present and at its pinned version:
 
   ```bash
   verify-cka-tools

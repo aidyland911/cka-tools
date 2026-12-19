@@ -24,6 +24,9 @@ if command -v kubectl >/dev/null 2>&1; then
 fi
 command -v helm >/dev/null 2>&1 && source <(helm completion bash)
 
+# fzf key bindings + completion (built into fzf, so the same on Debian and Alpine)
+command -v fzf >/dev/null 2>&1 && eval "$(fzf --bash)"
+
 # Handy aliases
 alias ll='ls -alF'
 alias la='ls -A'
@@ -55,3 +58,9 @@ if command -v starship >/dev/null 2>&1 && [ -n "$PS1" ]; then
   eval "$(starship init bash)"
 fi
 export PATH="$HOME/.local/bin:$PATH"
+
+# CKA aliases, functions and banner (the only place these are loaded)
+for f in /etc/bashrc.d/*.sh; do
+  [ -r "$f" ] && . "$f"
+done
+unset f

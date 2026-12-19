@@ -1,0 +1,8 @@
+*
+!bashrc.d/
+!bin/
+!entrypoint.sh
+!home/
+!pomo/
+!requirements.txt
+**/*:Zone.Identifier
